@@ -1,0 +1,209 @@
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.util.Scanner;
+
+public class HotelReservationSystem {
+    private static final String url = "jdbc:mysql://localhost:3306/hotel_db";
+    private static final String username = "root";
+    private static final String password = "Manjari@1234";
+
+    public static void main(String[] args) throws ClassNotFoundException {
+        try {
+            Class.forName("com.mysql.cj.jdbc.Driver");
+
+        } catch (ClassNotFoundException e) {
+            System.out.println(e.getMessage());
+        }
+
+        try {
+            Connection con = DriverManager.getConnection(url, username, password);
+            Statement stmt = con.createStatement();
+            while (true) {
+                System.out.println();
+                System.out.println("Hotel Management System");
+                Scanner sc = new Scanner(System.in);
+                System.out.println("1. Reserve a room");
+                System.out.println("2. View Reservation");
+                System.out.println("3. Get Room Number");
+                System.out.println("4. Update Reservation");
+                System.out.println("5. Delete Reservation");
+                System.out.println("0 Exit");
+                System.out.print("Choose an option: ");
+                int choice = sc.nextInt();
+                switch (choice) {
+                    case 1:
+                        reserveRoom(con, sc, stmt);
+                        break;
+                    case 2:
+                        viewReservation(con, stmt);
+                        break;
+                    case 3:
+                        getRoomNumber(con, sc, stmt);
+                        break;
+                    case 4:
+                        updateReservation(con, sc, stmt);
+                        break;
+                    case 5:
+                        deleteReservation(con, sc, stmt);
+                        break;
+                    case 0:
+                        exit();
+                        sc.close();
+                        return;
+                    default:
+                        System.out.println("Invalid choice. Try again!");
+                }
+            }
+
+        } catch (SQLException e) {
+            System.out.println(e.getMessage());
+        } catch (InterruptedException e) {
+            throw new RuntimeException(e);
+        }
+
+    }
+
+    public static void reserveRoom(Connection con, Scanner sc, Statement stmt) {
+        try {
+            sc.nextLine();
+            System.out.print("Enter guest name: ");
+            String gname = sc.nextLine();
+
+            System.out.print("Enter room number: ");
+            int roomNum = sc.nextInt();
+            System.out.print("Enter contact number: ");
+            String contactNum = sc.next();
+
+            String sql = "Insert into reservations (guest_name, room_number, contact_number)values ('"
+                    + gname + "', " + roomNum + ", '" + contactNum + "')";
+
+            int affectedRows = stmt.executeUpdate(sql);
+            if (affectedRows > 0) {
+                System.out.println("Reservation successfull!");
+            } else {
+                System.out.println("Reservation failed.");
+            }
+
+        } catch (SQLException e) {
+            System.out.println(e.getMessage());
+        }
+    }
+
+    public static void viewReservation(Connection con, Statement stmt) throws SQLException {
+        String sql = "select reservation_id, guest_name,room_number,contact_number,reservation_date from reservations";
+        ResultSet rs = stmt.executeQuery(sql);
+
+        System.out.println("Current Reservations: ");
+        while (rs.next()) {
+            int reservation_id = rs.getInt("reservation_id");
+            String gname = rs.getString("guest_name");
+            int roomNo = rs.getInt("room_number");
+            String contactNum = rs.getString("contact_number");
+            String reservationDate = rs.getTimestamp("reservation_date").toString();
+            System.out.println(
+                    reservation_id + " | " + gname + " | " + roomNo + " | " + contactNum + " | " + reservationDate);
+        }
+    }
+
+    public static void getRoomNumber(Connection con, Scanner sc, Statement stmt) {
+        try {
+            System.out.print("Enter reservation id: ");
+            int reservation_id = sc.nextInt();
+            sc.nextLine();
+
+            System.out.print("Enter guest name: ");
+            String gname = sc.nextLine();
+
+            String sql = "Select room_number from reservations " +
+                    "Where reservation_id = " + reservation_id +
+                    " AND guest_name = '" + gname + "'";
+
+            ResultSet rs = stmt.executeQuery(sql);
+            if(rs.next()){
+                int roomNo=rs.getInt("room_number");
+                System.out.println("Room Number: "+roomNo);
+            }else{
+                System.out.println("No reservation found for given details.");
+            }
+
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+    }
+
+    private static void updateReservation(Connection con, Scanner sc, Statement stmt) {
+        try {
+            System.out.print("Enter reservation id to update: ");
+            int reservation_id = sc.nextInt();
+            sc.nextLine();
+            if (!reservationExists(con, reservation_id)) {
+                System.out.print("Reservation not found.");
+                return;
+            }
+            System.out.print("ENter new guest name: ");
+            String newGname = sc.nextLine();
+            System.out.print("ENter new roomNumber: ");
+            int newRoomNo = sc.nextInt();
+            System.out.print("ENter new contact number: ");
+            String newContact = sc.next();
+
+            String sql = "Update reservations set guest_name= '" + newGname +
+                    "', " + "room_number= " + newRoomNo + ", " +
+                    "contact_number= '" + newContact + "' where reservation_id = " + reservation_id;
+
+            int affectedRows = stmt.executeUpdate(sql);
+
+            if (affectedRows > 0) {
+                System.out.println("Reservation updated successfully!");
+            } else {
+                System.out.println("Update failed.");
+            }
+
+        } catch (SQLException e) {
+            System.out.println(e.getMessage());
+        }
+    }
+
+    private static void deleteReservation(Connection con, Scanner sc, Statement stmt) {
+        try {
+            System.out.print("ENter reservation id to delete: ");
+            int reservation_id = sc.nextInt();
+            if (!reservationExists(con, reservation_id)) {
+                System.out.print("Reservation not found.");
+                return;
+            }
+            String sql = "delete from reservations where reservation_id=" + reservation_id;
+            int affectedRows = stmt.executeUpdate(sql);
+        } catch (SQLException e) {
+            System.out.println(e.getMessage());
+        }
+    }
+
+    private static boolean reservationExists(Connection con, int reservation_id) {
+        try {
+            String sql = "select reservation_id from reservations where reservation_id=" + reservation_id;
+            try (Statement stmt = con.createStatement()) {
+                ResultSet rs = stmt.executeQuery(sql);
+                return rs.next();
+            }
+        } catch (SQLException e) {
+            System.out.println(e.getMessage());
+            return false;
+        }
+    }
+
+    public static void exit() throws InterruptedException {
+        System.out.print("Exiting System.");
+        int i = 5;
+        while (i != 0) {
+            System.out.print(".");
+            Thread.sleep(450);
+            i--;
+        }
+        System.out.println();
+        System.out.println("Thankyou for using Reservation System!");
+    }
+}
